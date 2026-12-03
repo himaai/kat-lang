@@ -8,7 +8,19 @@ pub fn lex<'a>(text: &'a str, file: &'a str) -> Vec<Token<'a>> {
     while !text.is_empty() {
         let (prev_row, prev_col) = (row, col);
         text = {
-            if let Some((text, string)) = parse_keyword_or_identifier(text, &mut col) {
+            if let Some(text) = parse_comment(text, &mut row, &mut col) {
+                text
+            } else if let Some(text) = parse_comment_block(text, &mut row, &mut col) {
+                text
+            } else if let Some((text, string)) = parse_punctuation(text, &mut col) {
+                tokens.push(
+                    Token {
+                        string, row: prev_row, col: prev_col, file,
+                        token_type: TokenType::Punctuation,
+                    }
+                );
+                text
+            } else if let Some((text, string)) = parse_keyword_or_identifier(text, &mut col) {
                 tokens.push(
                     if let Some(string) = into_keyword(string) {
                         Token {
@@ -20,18 +32,6 @@ pub fn lex<'a>(text: &'a str, file: &'a str) -> Vec<Token<'a>> {
                             string, row: prev_row, col: prev_col, file,
                             token_type: TokenType::Identifier,
                         }
-                    }
-                );
-                text
-            } else if let Some(text) = parse_comment(text, &mut row, &mut col) {
-                text
-            } else if let Some(text) = parse_comment_block(text, &mut row, &mut col) {
-                text
-            } else if let Some((text, string)) = parse_punctuation(text, &mut col) {
-                tokens.push(
-                    Token {
-                        string, row: prev_row, col: prev_col, file,
-                        token_type: TokenType::Punctuation,
                     }
                 );
                 text
@@ -68,12 +68,13 @@ pub fn lex<'a>(text: &'a str, file: &'a str) -> Vec<Token<'a>> {
     return tokens;
 }
 
-const KEYWORDS: [&'static str; 15] = [
-    // ^ !
+const KEYWORDS: [&'static str; 19] = [
+    "^" , "!",
     "+", "-", "*", "/", // Math
     "==", "!=", ">", "<", ">=", "<=", // Conditions
     "end", "if", "else", "while", // Control Flow
-    "dump" // Debug
+    "dump", // Debug
+    "var", "let" // Variables
 ];
 
 const PUNCTUATION: [&'static str; 4] = [

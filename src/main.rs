@@ -10,6 +10,7 @@ use std::{
 mod lexer;
 mod compiler;
 mod interpretor;
+mod x86;
 
 #[derive(Debug)]
 pub struct Token<'a> {
@@ -31,20 +32,20 @@ pub enum TokenType {
 
 #[derive(Debug, Eq, PartialEq)]
 pub enum Op {
-    Add, Sub, Mult, Div, // Math
+    AddS32, SubS32, MultS32, DivS32, // Math
     Eq, NotEq, Ls, Gr, LsOrEq, GrOrEq, // Conditions
-    Dump, // Debug
     PushS32(i32),
+    PushPtr(usize),
     Goto(usize),
     CondGoto(usize),
     MoveToTop {
         pos: usize,
         size: usize,
     },
-//    PushS64(i64),
+    Write32,
+    Deref32,
+    Return, Call, // Functions
     MoveStackPtr(isize),
-//    Call,
-//    Return,
 }
 
 fn main() {
