@@ -16,10 +16,10 @@ pub fn parse<'a>(tokens: Vec<Token<'a>>) -> Vec<Op> {
 
 struct Parser<'a> {
     tokens: &'a[Token<'a>],
-    ops: Vec<Option<Op>>,
+    ops: Vec<Op>,
     vars: Vec<Var<'a>>,
     procs: Vec<Proc<'a>>,
-    stack_frame: usize,
+    stack_len: usize,
     global: bool,
 }
 
@@ -38,6 +38,13 @@ struct Proc<'a> {
 
 impl<'a> Parser<'a> {
     fn parse_one(&mut self) {
+        if self.global {
+            if self.parse_proc {
+                return;
+            }
+            println!("Parse error");
+            exit(1);
+        }
         if self.parse_primitive()
             || self.parse_push()
             || self.parse_if()
@@ -45,11 +52,9 @@ impl<'a> Parser<'a> {
             || self.parse_address()
             || self.parse_var()
             || self.parse_var_dec()
-            || self.parse_let_dec()
         {
             return;
         }
-
         println!("Parse error");
         exit(1);
     }
@@ -73,56 +78,54 @@ impl<'a> Parser<'a> {
            println!("Use of undeclared identifier, maybe you meant {:?}", self.vars);
            exit(1);
        	}
-       	self.ops.push(Some(Op::PushPtr(self.vars[i].pos)));
+       	self.ops.push(Op::PushPtr(self.vars[i].pos));
        	return true;
     }
 
 
     fn parse_primitive(&mut self) -> bool {
-        let add = Some(
-            if self.parse_keyword("dump") {
-                self.stack_frame -= 4;
-                Op::Dump
-            } else if self.parse_keyword("+") {
-                self.stack_frame -= 4;
-                Op::Add
-            } else if self.parse_keyword("-") {
-                self.stack_frame -= 4;
-                Op::Sub
-            } else if self.parse_keyword("*") {
-                self.stack_frame -= 4;
-                Op::Mult
-            } else if self.parse_keyword("/") {
-                self.stack_frame -= 4;
-                Op::Div
-            } else if self.parse_keyword("==") {
-                self.stack_frame -= 4;
-                Op::Eq
-            } else if self.parse_keyword("!=") {
-                self.stack_frame -= 4;
-                Op::NotEq
-            } else if self.parse_keyword(">") {
-                self.stack_frame -= 4;
-                Op::Gr
-            } else if self.parse_keyword("<") {
-                self.stack_frame -= 4;
-                Op::Ls
-            } else if self.parse_keyword(">=") {
-                self.stack_frame -= 4;
-                Op::GrOrEq
-            } else if self.parse_keyword("<=") {
-                self.stack_frame -= 4;
-                Op::LsOrEq
-            } else if self.parse_keyword("!") {
-                self.stack_frame -= 8;
-                Op::Write32
-            } else if self.parse_keyword("^") {
-                self.stack_frame -= 4;
-                Op::Write32
-            } else {
-                return false;
-            }
-        );
+        let add = if self.parse_keyword("dump") {
+            self.stack_len -= 4;
+            Op::Dump
+        } else if self.parse_keyword("+") {
+            self.stack_len -= 4;
+            Op::Add
+        } else if self.parse_keyword("-") {
+            self.stack_len -= 4;
+            Op::Sub
+        } else if self.parse_keyword("*") {
+            self.stack_len -= 4;
+            Op::Mult
+        } else if self.parse_keyword("/") {
+            self.stack_len -= 4;
+            Op::Div
+        } else if self.parse_keyword("==") {
+            self.stack_len -= 4;
+            Op::Eq
+        } else if self.parse_keyword("!=") {
+            self.stack_len -= 4;
+            Op::NotEq
+        } else if self.parse_keyword(">") {
+            self.stack_len -= 4;
+            Op::Gr
+        } else if self.parse_keyword("<") {
+            self.stack_len -= 4;
+            Op::Ls
+        } else if self.parse_keyword(">=") {
+            self.stack_len -= 4;
+            Op::GrOrEq
+        } else if self.parse_keyword("<=") {
+            self.stack_len -= 4;
+            Op::LsOrEq
+        } else if self.parse_keyword("!") {
+            self.stack_len -= 8;
+            Op::Write32
+        } else if self.parse_keyword("^") {
+            self.stack_len -= 4;
+            Op::Write32
+        } else {
+            return false;
+        };
         self.ops.push(add);
         return true;
     }
@@ -135,7 +138,7 @@ impl<'a> Parser<'a> {
         let num = token.string.parse().expect("Number literal token should contain valid number");
         self.tokens = &self.tokens[1..];
         self.ops.push(Some(Op::PushS32(num)));
-        self.stack_frame += 4;
+        self.stack_len += 4;
         return true;
     }
 
@@ -144,11 +147,11 @@ impl<'a> Parser<'a> {
             return false;
         }
 
-        let if_addr = self.ops.len();
-        self.ops.push(None);
+        let label = format!("{}");_elf.procs[        self.ops.push(Op::CondGoto(/*todo*/));
         self.parse_until("end");
 
 	if !self.parse_keyword("else") {
+    	    self.ops.push(Op::Label("else"));
             self.ops[if_addr] = Some(Op::CondGoto(self.ops.len()));
             return true;
 	}
@@ -173,31 +176,11 @@ impl<'a> Parser<'a> {
 	self.parse_until("do");
 	let do_adr = self.ops.len();
 	self.ops.push(None);
-	self.stack_frame -= 4;
+	self.stack_len -= 4;
 	self.parse_until("end");
 	self.ops.push(Some(Op::Goto(while_adr)));
 	self.ops[do_adr] = Some(Op::CondGoto(self.ops.len()));
 	return true;
-    }
-
-    fn parse_let_dec(&mut self) -> bool {
-        if !self.parse_keyword("let") {
-            return false;
-        }
-        let Some(identifier) = self.parse_identifier() else {
-            println!("Expected identifier in let binding");
-            exit(1);
-        };
-        if name_exists(identifier) {
-            println!("Name already used in let dec");
-            exit(1);
-        }
-        self.vars.push(Var {
-            name: identifier,
-            pos: self.stack_size - 4,
-            size: 4,
-        });
-        return true;
     }
 
     fn parse_var(&mut self) -> bool {
@@ -219,7 +202,7 @@ impl<'a> Parser<'a> {
            pos: self.vars[i].pos,
            size: self.vars[i].size,
        	}));
-       	self.ops.stack_frame += 4;
+       	self.ops.stack_len += 4;
        	return true;
     }
 
@@ -237,21 +220,17 @@ impl<'a> Parser<'a> {
         }
         self.vars.push(Var {
             name: identifier,
-            pos: self.stack_frame,
+            pos: self.stack_len,
             size: 4,
         });
         self.ops.push(Some(Op::MoveStackPtr(4)));
-        self.ops.stack_frame += 4;
+        self.ops.stack_len += 4;
         return true;
     }
 
     fn parse_proc(&mut self) -> bool {
         if !self.parse_keyword("proc") {
             return false;
-        }
-        if self.global {
-            println!("Procdec only allowed in global scope");
-            exit(1);
         }
         let Some(identifier) = self.parse_identifier else {
             println!("Expected identifier in procdec");
@@ -262,27 +241,26 @@ impl<'a> Parser<'a> {
             exit(1);
         }
 
-        self.global = false;
-        let proc_start = self.ops.len();
-        self.ops.push(None);
+        self.ops.push(Some(Op::Label(String::new(identifier))));
         self.procs.push(Proc {
             name: identifier,
             ptr: self.ops.len(),
         });
+        self.global = false;
 
         if self.parse_punctuation("--") {
             loop {
                 let Some(identifier) = self.parse_identifier() else {
-                    println!("Expected identifier in procdec varlist");
+                    println!("Expected identifier in procdec arglist");
                     exit(1);
                 };
                 self.varlist.push(Var {
                     name: identifier,
-                    pos: self.stack_frame,
+                    pos: self.stack_len,
                     size: 4,
                 });
-                self.stack_frame += 4;
-                if self.parse_punctuation(";") {
+                self.stack_len += 4;
+                if self.parse_punctuation(",") {
                     break;
                 }
             }
@@ -292,7 +270,7 @@ impl<'a> Parser<'a> {
         self.ops[proc_start] = Some(Op::Goto(self.ops.len()));
         self.global = true;
         self.ops.push(Some(Op::Return));
-        self.stack_frame = 0;
+        self.stack_len = 0;
         return true;
     }
 
