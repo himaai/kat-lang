@@ -1,4 +1,22 @@
-use crate::*;
+use::std::process::exit;
+
+#[derive(Debug)]
+pub struct Token<'a> {
+    pub string: &'a str,
+    pub row: usize,
+    pub col: usize,
+    pub file: &'a str,
+    pub token_type: TokenType,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum TokenType {
+    Keyword,
+    Identifier,
+    Punctuation,
+    NumberLiteral,
+    StringLiteral
+}
 
 pub fn lex<'a>(text: &'a str, file: &'a str) -> Vec<Token<'a>> {
     let (mut row, mut col) = (1, 1);
@@ -68,17 +86,19 @@ pub fn lex<'a>(text: &'a str, file: &'a str) -> Vec<Token<'a>> {
     return tokens;
 }
 
-const KEYWORDS: [&'static str; 19] = [
-    "^" , "!",
+const KEYWORDS: [&'static str; 22] = [
     "+", "-", "*", "/", // Math
     "==", "!=", ">", "<", ">=", "<=", // Conditions
-    "end", "if", "else", "while", // Control Flow
+    "end", "if", "else", "while", "do", "return", // Control Flow
     "dump", // Debug
-    "var", "let" // Variables
+    "proc",
+    "var", "let", // Variables
+    "^", "!" // Memory
 ];
 
-const PUNCTUATION: [&'static str; 4] = [
-    ":", ";", ",", "@"
+const PUNCTUATION: [&'static str; 2] = [
+    ";", // Var Dec
+    "@" // Variables
 ];
 
 fn parse_comment_block<'a>(text: &'a str, row: &mut usize, col: &mut usize) -> Option<&'a str> {

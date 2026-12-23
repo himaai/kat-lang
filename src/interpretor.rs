@@ -1,4 +1,4 @@
-use crate::*;
+/*use crate::*;
 
 const STACK_SIZE = 4000000;
 
@@ -235,6 +235,7 @@ pub fn interpret(ops: Vec<Op>) {
             bytes: Box::new(),
             len = 0,
         }
-    }
+    };
     while !interpretor.next();
-}
+}*/
+

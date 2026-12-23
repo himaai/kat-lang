@@ -1,2 +1,8 @@
-1 let a
-a dump
+proc main
+    var i
+    0 @i !
+    while i 100 < do
+        i dump
+        i 1 + @i !
+    end
+end
